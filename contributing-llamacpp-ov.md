@@ -19,6 +19,15 @@ The team takes `dev_backend_openvino` to [`ggml-org/llama.cpp`](https://github.c
 7. [Raise a Pull Request](#step-7--raise-a-pull-request)
 8. [CI and Review](#step-8--ci-and-review)
 
+How the steps and the two guides fit together:
+
+```
+Set up                 Develop                             Validate and submit
+Steps 1-3         -->  Step 4: scope and review rules -->  Steps 5-8: tests against dev,
+fork, branch,          New or changed op:                  commit, PR, CI, review
+build                  Enable New Ops Guide                PR checklist
+```
+
 The [PR checklist](#pr-checklist) at the end goes into your PR description.
 
 ---
@@ -100,7 +109,11 @@ cmake --build build/ReleaseOV --parallel
 | `ggml-openvino-extra.cpp` | The list of `GGML_OPENVINO_*` environment variables. |
 | `dev_doc/` | Developer docs: environment variables, recurrent cache, compiled-model cache. |
 
-User docs: `docs/backend/OPENVINO.md`. To add support for a GGML op, follow the [Enable New Ops Guide](./enable-llamacpp-ov-new-ops.md).
+User docs: `docs/backend/OPENVINO.md`.
+
+**New or changed op:** follow the [Enable New Ops Guide](./enable-llamacpp-ov-new-ops.md). It covers how to find unsupported ops (`GGML_OPENVINO_LOG_UNSUPPORTED_OPS`), the translation, gating, debugging and op tests, with a worked example. Then continue with Step 5 here.
+
+**Debug variables:** [`dev_doc/OpenVINO-ENV-VARS.md`](https://github.com/ravi9/llama.cpp/blob/dev_backend_openvino/ggml/src/ggml-openvino/dev_doc/OpenVINO-ENV-VARS.md) lists every `GGML_OPENVINO_*` variable for development: graph and IR dumps, tensor prints, the unsupported-ops log, and switches that turn off a default optimization. [Debugging Your Translation](./enable-llamacpp-ov-new-ops.md#debugging-your-translation) shows the ones you need most. They help with any change, not only ops.
 
 **Files a PR may change.** The upstream PR can carry only OpenVINO changes. A PR that changes other files is not merged until those changes are removed.
 
@@ -121,7 +134,7 @@ User docs: `docs/backend/OPENVINO.md`. To add support for a GGML op, follow the 
 - **Every path:** a change to an op or to the decoder must work on the dynamic path (CPU, GPU), the static path (NPU; test it on CPU or GPU with `GGML_OPENVINO_FORCE_STATIC=1`), and the op-test path for small graphs. Also check SDPA and the manual GQA attention when you touch attention.
 - **New `GGML_OPENVINO_*` variable:**
   1. Add it to the list in `ggml-openvino-extra.cpp`.
-  2. Document it in `dev_doc/OpenVINO-ENV-VARS.md`, and in the table in `docs/backend/OPENVINO.md` if users need it.
+  2. Document it in [`dev_doc/OpenVINO-ENV-VARS.md`](https://github.com/ravi9/llama.cpp/blob/dev_backend_openvino/ggml/src/ggml-openvino/dev_doc/OpenVINO-ENV-VARS.md), and in the table in `docs/backend/OPENVINO.md` if users need it.
   3. Add it to `cache_settings` in `model-cache.cpp` if it changes the converted model.
   4. Read it only on the devices it applies to.
 - **Compiled-model cache:** if your change converts the same graph into a different OpenVINO model, bump the version in `model-cache.cpp` and add a comment line for it. Otherwise a cache written by an older build loads the old model. Two graphs that need different models must also get different cache keys.
@@ -159,7 +172,7 @@ P="The capital of France is"
 | Your change | Run |
 |---|---|
 | Any change | One model on CPU (minimum), and on GPU and NPU if you have them |
-| An op translator or `supports_op` | `test-backend-ops` for each op you touched, on CPU and GPU |
+| An op translator or `supports_op` | [Testing the Op](./enable-llamacpp-ov-new-ops.md#testing-the-op): `test-backend-ops` on CPU and GPU, and a model that uses the op |
 | Decoder, graph conversion, KV cache, compiled-model cache | Greedy output against dev on several architectures; prompts of 1 token and of several hundred tokens in one process; a compiled-model cache run |
 | Numerics: precision, quantization, fusions | Perplexity against the ggml CPU reference |
 | A speed or memory claim | `llama-bench` before and after, with repetitions |
@@ -225,12 +238,9 @@ unset GGML_OPENVINO_COMPILED_MODEL_CACHE_DIR
 ```bash
 GGML_OPENVINO_DEVICE=CPU $PR/test-backend-ops -o POOL_2D
 GGML_OPENVINO_DEVICE=GPU $PR/test-backend-ops -o POOL_2D
-
-# -b takes a device name from --list-devices (OPENVINO0, OPENVINO1, ...), not "OPENVINO"
-GGML_OPENVINO_DEVICE=GPU $PR/llama-cli --list-devices
 ```
 
-See [Verification, Testing, and CI](./enable-llamacpp-ov-new-ops.md#next-steps-verification-testing-and-ci) in the new-ops guide.
+See [Testing the Op](./enable-llamacpp-ov-new-ops.md#testing-the-op) in the new-ops guide.
 
 **ctest,** with the exclusions CI uses (`CTEST_EXCLUDE` in `.github/workflows/build-openvino.yml`):
 
@@ -344,7 +354,7 @@ A PR that changes `ggml/src/ggml-openvino/` starts two workflows:
 
 ## PR checklist
 
-Copy this list into the **Additional information** section of your PR, and tick what you did. When an item does not apply, leave it unticked and add a short reason.
+Copy this list into the **Additional information** section of your PR, and tick what you did. When an item does not apply, leave it unticked and add a short reason. For an op PR, also add the [op checklist](./enable-llamacpp-ov-new-ops.md#4-op-checklist).
 
 ```markdown
 - [ ] Based on the current `dev_backend_openvino`, with no merge commits from dev
@@ -353,6 +363,7 @@ Copy this list into the **Additional information** section of your PR, and tick 
 - [ ] Changed lines formatted with `git clang-format`
 - [ ] Tested against dev at the same base: a model on CPU, and on GPU and NPU where the change applies; OpenVINO build named
 - [ ] `test-backend-ops` on CPU and GPU for every op touched
+- [ ] No new unsupported ops in the models tested (`GGML_OPENVINO_LOG_UNSUPPORTED_OPS=1`)
 - [ ] Output checked: greedy text against dev, or perplexity against the ggml CPU reference (`-dev none`)
 - [ ] Decoder, graph or cache change: tested with prompts of 1 and of several hundred tokens, and with the compiled-model cache
 - [ ] New `GGML_OPENVINO_*` variable: in `ggml-openvino-extra.cpp`, in `dev_doc/OpenVINO-ENV-VARS.md`, and in `cache_settings` if it changes the converted model

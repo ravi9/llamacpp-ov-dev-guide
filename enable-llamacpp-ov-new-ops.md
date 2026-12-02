@@ -82,10 +82,12 @@ support matrix, optionally combined with the same env var for the exact
 rejection reason:
 
 ```bash
-./build/bin/test-backend-ops support -b OPENVINO
+# -b takes the name of the selected device from --list-devices (OPENVINO0, OPENVINO1, ...), not "OPENVINO"
+GGML_OPENVINO_DEVICE=GPU ./build/bin/llama-cli --list-devices
+GGML_OPENVINO_DEVICE=GPU ./build/bin/test-backend-ops support -b OPENVINO1
 
 # with rejection reasons for a specific op:
-GGML_OPENVINO_LOG_UNSUPPORTED_OPS=1 ./build/bin/test-backend-ops support -b OPENVINO -o POOL_2D
+GGML_OPENVINO_LOG_UNSUPPORTED_OPS=1 GGML_OPENVINO_DEVICE=GPU ./build/bin/test-backend-ops support -b OPENVINO1 -o POOL_2D
 ```
 
 This also follows [docs/ops.md](https://github.com/ggml-org/llama.cpp/blob/main/docs/ops.md)'s
@@ -501,7 +503,7 @@ See [contributing-llamacpp-ov.md](./contributing-llamacpp-ov.md#step-3--build-wi
 | `GGML_GLU_OP_GEGLU_QUICK` | `-o GEGLU_QUICK` |
 
 ```bash
-./build/ReleaseOV/bin/test-backend-ops -b OPENVINO -o POOL_2D
+./build/ReleaseOV/bin/test-backend-ops -o POOL_2D
 ```
 
 Ensure all tests pass without numerical divergence or runtime crashes.
@@ -509,11 +511,12 @@ Ensure all tests pass without numerical divergence or runtime crashes.
 **Test every device you have access to** — a device-specific limitation will not show up on CPU:
 
 ```bash
-GGML_OPENVINO_DEVICE=CPU ./build/ReleaseOV/bin/test-backend-ops -b OPENVINO -o POOL_2D
-GGML_OPENVINO_DEVICE=GPU ./build/ReleaseOV/bin/test-backend-ops -b OPENVINO -o POOL_2D
+# The tests run on the device GGML_OPENVINO_DEVICE selects; the other OpenVINO devices report 0/0
+GGML_OPENVINO_DEVICE=CPU ./build/ReleaseOV/bin/test-backend-ops -o POOL_2D
+GGML_OPENVINO_DEVICE=GPU ./build/ReleaseOV/bin/test-backend-ops -o POOL_2D
 
 # NPU — keep the context small to avoid unrelated failures
-GGML_OPENVINO_DEVICE=NPU ./build/ReleaseOV/bin/test-backend-ops -b OPENVINO -o POOL_2D
+GGML_OPENVINO_DEVICE=NPU ./build/ReleaseOV/bin/test-backend-ops -o POOL_2D
 ```
 
 If a configuration fails only on GPU or NPU, gate it in `is_op_supported_case()` rather than disabling the op everywhere — see "Gating Unsupported Configurations" above.
@@ -523,7 +526,8 @@ If a configuration fails only on GPU or NPU, gate it in `is_op_supported_case()`
 Re-run the support command to confirm your op is registered:
 
 ```bash
-./build/ReleaseOV/bin/test-backend-ops support -b OPENVINO
+# -b: the selected device's name from --list-devices, as in Method 2 above
+GGML_OPENVINO_DEVICE=GPU ./build/ReleaseOV/bin/test-backend-ops support -b OPENVINO1 -o POOL_2D
 ```
 
 Look for your operator in the output and verify the configuration matrix reflects the support you expect.
@@ -559,7 +563,7 @@ See [Step 5 of the contributing guide](./contributing-llamacpp-ov.md#step-5--tes
 - [ ] Constants created with the input's element type
 - [ ] Dimension order reversed and verified on a **non-square** shape
 - [ ] Tests pass on CPU **and** GPU/NPU
-- [ ] `test-backend-ops support -b OPENVINO` shows the op
+- [ ] `test-backend-ops support -b OPENVINO<n>` (the selected device) shows the op
 - [ ] `llama-bench -fa 1` shows no performance regression
 - [ ] No unrelated changes included
 
@@ -568,7 +572,7 @@ See [Step 5 of the contributing guide](./contributing-llamacpp-ov.md#step-5--tes
 **Full workflow: [contributing-llamacpp-ov.md](./contributing-llamacpp-ov.md).** Op-specific points to remember:
 
 - **Base branch is `ravi9/llama.cpp` / `dev_backend_openvino`**, not `ggml-org/llama.cpp` master. GitHub often defaults to the wrong one — change it before submitting. Work is upstreamed after team validation.
-- Use the `ggml-openvino:` commit prefix, e.g. `ggml-openvino: add support for GGML_OP_POOL_2D`.
+- Use the `openvino:` commit prefix, e.g. `openvino: add support for GGML_OP_POOL_2D`.
 - In the PR description, state **which devices you tested on** and which configurations you deliberately gated off in `is_op_supported_case()`.
 - Fill in the **AI usage disclosure** field in the PR template.
 - Monitor GitHub Actions, especially the OpenVINO CI jobs. Failures there often mean your mapping breaks on a different OS or hardware combination.

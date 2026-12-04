@@ -146,6 +146,12 @@ User docs: `docs/backend/OPENVINO.md`.
   git clang-format ov/dev_backend_openvino    # formats only the lines your branch changes
   ```
 
+**AI agents:** the changes go to `ggml-org/llama.cpp`, so its [`AGENTS.md`](https://github.com/ggml-org/llama.cpp/blob/master/AGENTS.md) applies. Many agents do not load `AGENTS.md` on their own. Please tell your agent explicitly, e.g.:
+
+```text
+Read AGENTS.md and follow it strictly. Then review all changes in this branch against it and fix any violation.
+```
+
 ---
 
 ### Step 5 — Test Your Changes
